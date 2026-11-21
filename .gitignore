@@ -31,3 +31,24 @@ results/logs/
 
 # Keep results directory placeholder if present
 !results/.gitkeep
+
+#Python environments
+venv/
+.venv/
+__pycache__/
+*.pyc   
+
+#Datasets
+data/NICO++/
+data/NICO_DG/
+data/NICO_DG_official/
+
+#Generated experiment results
+results/nico_plus/
+
+#Model checkpoints
+*.pth 
+
+#Frontend
+node_modules/
+.next/

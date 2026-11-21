@@ -14,7 +14,7 @@ import {
   PieChart, GitBranch, Shield, Compass, FileText, ChevronRight,
   ArrowLeft, BarChart3, Shuffle, UploadCloud, Check, X,
   Maximize2, Crosshair, HelpCircle, ChevronDown, ChevronUp,
-  ShieldCheck, Scale, Zap, RotateCcw, Info
+  ShieldCheck, Scale, Zap, RotateCcw, Info, ArrowRight
 } from "lucide-react";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -936,11 +936,366 @@ const STABILITY_PRESET_SPECIMENS: Array<{
   }
 ];
 
+const NICO_BENCHMARK_PRESETS = [
+  { id: "NICO-01", name: "Airplane", file: "data/NICO_DG/autumn/airplane/autumn_0000039.jpg", context: "autumn", isOOD: false },
+  { id: "NICO-02", name: "Bear", file: "data/NICO_DG/autumn/bear/autumn_000003.jpg", context: "autumn", isOOD: false },
+  { id: "NICO-03", name: "Bicycle", file: "data/NICO_DG/autumn/bicycle/autumn_000003.jpg", context: "autumn", isOOD: false },
+  { id: "NICO-04", name: "Bird", file: "data/NICO_DG/autumn/bird/autumn_000008.jpg", context: "autumn", isOOD: false },
+  { id: "NICO-05", name: "Car", file: "data/NICO_DG/autumn/car/autumn_000009.jpg", context: "autumn", isOOD: false },
+  { id: "NICO-06", name: "Cat", file: "data/NICO_DG/autumn/cat/autumn_000004.jpg", context: "autumn", isOOD: false },
+  { id: "NICO-07", name: "Dog", file: "data/NICO_DG/autumn/dog/autumn_000005.jpg", context: "autumn", isOOD: false },
+  { id: "NICO-08", name: "Frog", file: "data/NICO_DG/autumn/frog/autumn_000007.jpg", context: "autumn", isOOD: false },
+  { id: "NICO-09", name: "Lion", file: "data/NICO_DG/autumn/lion/autumn_000074.jpg", context: "autumn", isOOD: false },
+  { id: "NICO-10", name: "Ship", file: "data/NICO_DG/autumn/ship/autumn_0000032.jpg", context: "autumn", isOOD: false },
+];
+
+function NicoImageWorkbench({
+  nicoResult,
+  loading,
+  activeModel,
+  onSelectModel,
+  onUploadCustom,
+  fileInputRef,
+}: {
+  nicoResult: any;
+  loading: boolean;
+  activeModel: "baseline" | "corrected" | "fusion";
+  onSelectModel: (m: "baseline" | "corrected" | "fusion") => void;
+  onUploadCustom: () => void;
+  fileInputRef: React.RefObject<HTMLInputElement | null>;
+}) {
+  const { activeImage, setDatasetImage } = useSharedImage();
+  const comparison = nicoResult?.comparison;
+  const currData = comparison ? comparison[activeModel] : nicoResult;
+  const probabilities = currData?.probabilities || {};
+  const top3 = currData?.top3 || [];
+  const allAgree = comparison?.allAgree ?? true;
+
+  const activeCategory = nicoResult?.predictedClass || "Evaluating...";
+  const activeConfidence = currData?.confidence ? (currData.confidence * 100).toFixed(1) : "...";
+
+  return (
+    <div className="space-y-6">
+      {/* Workbench Header */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
+        <div>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[#B84E4E] bg-[#FCEBEA] border border-[#F5CCCC] font-mono text-[11px] font-semibold tracking-wider uppercase mb-3">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#D96B6B] animate-ping" />
+            <span>NICO++ BENCHMARK • 10-CLASS MULTI-MODEL DIAGNOSTICS</span>
+          </div>
+          <h1 className="font-editorial text-3xl sm:text-4xl lg:text-[40px] text-[#1E292E] font-bold leading-tight">
+            NICO++ Specimen Multi-Model Diagnostic Workbench
+          </h1>
+          <p className="mt-1.5 text-sm text-[#616B70] leading-relaxed max-w-3xl">
+            Live multi-class inference across Baseline ResNet-50 (ERM), Corrected ResNet-50 (Group DRO), and Dual-Stream Fusion across 10 classes and 6 environmental domains.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3 shrink-0">
+          <Link
+            href="/grad-cam"
+            className="real-glass-pill inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-mono font-medium text-[#1E292E] hover:bg-white transition cursor-pointer bg-white/70"
+          >
+            <Layers className="w-3.5 h-3.5 text-[#D96B6B]" />
+            <span>Grad-CAM Spatial View</span>
+          </Link>
+        </div>
+      </div>
+
+      {/* Preset Specimen Quick Select Bar */}
+      <div className="real-glass-card rounded-2xl p-3.5 border border-white/80 bg-white/70 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-mono">
+        <div className="flex items-center gap-2 text-[#788186] shrink-0">
+          <Sparkles className="w-4 h-4 text-[#D96B6B]" />
+          <span className="font-semibold text-[#1E292E]">10 Category Presets:</span>
+        </div>
+
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 w-full">
+          {NICO_BENCHMARK_PRESETS.map((p) => {
+            const isSelected = activeImage.datasetFilename === p.file;
+            return (
+              <button
+                key={p.id}
+                onClick={() => setDatasetImage(p.file, p.id, "test")}
+                className={`px-3 py-1.5 rounded-xl border text-[11px] transition flex items-center gap-1.5 shrink-0 cursor-pointer ${
+                  isSelected
+                    ? "bg-[#25333A] text-white border-[#25333A] font-bold shadow-xs"
+                    : "bg-white/80 hover:bg-white text-[#525B60] border-black/5"
+                }`}
+              >
+                <span>{p.name}</span>
+              </button>
+            );
+          })}
+
+          <button
+            onClick={onUploadCustom}
+            className="px-3 py-1.5 rounded-xl border border-dashed border-[#D96B6B] text-[#D96B6B] hover:bg-[#FCEBEA] transition text-[11px] font-semibold shrink-0 cursor-pointer flex items-center gap-1 ml-auto"
+          >
+            <UploadCloud className="w-3.5 h-3.5" />
+            <span>Upload Image</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 3-Model Selector Toggle */}
+      <div className="real-glass-board rounded-2xl p-4 shadow-xs border border-white/80 flex flex-wrap items-center justify-between gap-4 text-xs font-mono">
+        <div className="flex items-center gap-2">
+          <span className="text-[#8C9397] font-semibold uppercase text-[11px]">ACTIVE INFERENCE MODEL:</span>
+          <div className="flex items-center bg-[#EAE4D7]/80 p-1 rounded-xl border border-black/5 shadow-xs gap-1">
+            <button
+              onClick={() => onSelectModel("baseline")}
+              className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                activeModel === "baseline"
+                  ? "bg-[#25333A] text-white font-bold shadow-xs"
+                  : "text-[#6E777C] hover:text-[#1E292E]"
+              }`}
+            >
+              Baseline ResNet-50 (ERM)
+            </button>
+            <button
+              onClick={() => onSelectModel("corrected")}
+              className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                activeModel === "corrected"
+                  ? "bg-amber-800 text-white font-bold shadow-xs"
+                  : "text-[#6E777C] hover:text-[#1E292E]"
+              }`}
+            >
+              Corrected ResNet-50 (Group DRO)
+            </button>
+            <button
+              onClick={() => onSelectModel("fusion")}
+              className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                activeModel === "fusion"
+                  ? "bg-emerald-800 text-white font-bold shadow-xs"
+                  : "text-[#6E777C] hover:text-[#1E292E]"
+              }`}
+            >
+              ResNet50 + EfficientNet-B0 Fusion
+            </button>
+          </div>
+        </div>
+
+        {/* Multi-Model Concordance Pill */}
+        <div className="flex items-center gap-2">
+          {allAgree ? (
+            <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold text-[11px] flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
+              <span>All 3 Models Agree</span>
+            </span>
+          ) : (
+            <span className="px-3 py-1 rounded-full bg-rose-100 text-rose-800 border border-rose-300 font-bold text-[11px] flex items-center gap-1.5">
+              <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
+              <span>Prediction Divergence Detected</span>
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* 2-Column Main Diagnostic Workbench */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Left Column: Specimen Image Card */}
+        <div className="lg:col-span-5 space-y-4">
+          <div className="real-glass-board rounded-3xl p-5 border border-white/80 shadow-md space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="text-xs font-mono uppercase tracking-wider text-[#7B8488] font-bold">
+                  ACTIVE SPECIMEN TENSOR
+                </span>
+              </div>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-black/5 text-[#5F686D]">
+                224 × 224 RGB
+              </span>
+            </div>
+
+            <div className="w-full aspect-square relative rounded-2xl overflow-hidden bg-neutral-200 border border-black/10 shadow-inner">
+              {activeImage.displayUrl ? (
+                <img
+                  src={activeImage.displayUrl}
+                  alt="NICO++ Specimen"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center font-mono text-xs text-[#788186]">
+                  Loading Image...
+                </div>
+              )}
+            </div>
+
+            {/* Specimen Metadata Box */}
+            <div className="p-3.5 rounded-2xl bg-white/60 border border-black/5 space-y-2 text-xs font-mono">
+              <div className="flex items-center justify-between">
+                <span className="text-[#788186]">Filename</span>
+                <span className="font-bold text-[#1E292E] truncate max-w-[200px]">
+                  {activeImage.imageType === "custom" ? (activeImage.customFileName || "Custom Upload") : activeImage.datasetFilename?.split("/").pop()}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[#788186]">Category Ground Truth</span>
+                <span className="font-bold capitalize text-emerald-800">
+                  {activeImage.datasetFilename ? activeImage.datasetFilename.split("/")[2] || "Custom" : "Custom"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[#788186]">Observed Habitat</span>
+                <span className="font-bold capitalize text-[#1E292E]">
+                  {activeImage.datasetFilename ? activeImage.datasetFilename.split("/")[1] || "Environment" : "Unknown"}
+                </span>
+              </div>
+            </div>
+
+            <Link
+              href="/grad-cam"
+              className="w-full py-2.5 rounded-xl bg-[#25333A] hover:bg-[#1A2429] text-white text-xs font-mono font-semibold transition flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+            >
+              <Layers className="w-4 h-4 text-[#D96B6B]" />
+              <span>Inspect Grad-CAM for this Specimen</span>
+              <ArrowRight className="w-3.5 h-3.5 text-[#D96B6B]" />
+            </Link>
+          </div>
+        </div>
+
+        {/* Right Column: Multi-Model Inference & Probability Distribution */}
+        <div className="lg:col-span-7 space-y-4">
+          {/* Top Prediction & Confidence Card */}
+          <div className="real-glass-board rounded-3xl p-6 border border-white/80 shadow-md space-y-5">
+            <div className="flex items-start justify-between">
+              <div>
+                <span className="text-[10px] font-mono uppercase tracking-wider text-[#7A8387] font-bold block mb-1">
+                  EVALUATED PREDICTION ({activeModel.toUpperCase()})
+                </span>
+                <div className="flex items-baseline gap-3">
+                  <span className="font-editorial text-4xl font-bold capitalize text-[#1E292E]">
+                    {currData?.predictedClass || "Evaluating..."}
+                  </span>
+                  <span className="text-xl font-mono font-bold text-emerald-700">
+                    {activeConfidence}%
+                  </span>
+                </div>
+              </div>
+              <span className={`text-[10px] font-mono px-3 py-1 rounded-full font-bold uppercase ${
+                activeModel === "fusion" ? "bg-emerald-100 text-emerald-800 border border-emerald-300" :
+                activeModel === "corrected" ? "bg-amber-100 text-amber-800 border border-amber-300" :
+                "bg-cyan-100 text-cyan-800 border border-cyan-300"
+              }`}>
+                {activeModel} Checkpoint
+              </span>
+            </div>
+
+            {/* 3-Model Comparison Pill Cards */}
+            {comparison && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                <div className={`p-3 rounded-xl border text-xs font-mono space-y-1 ${
+                  activeModel === "baseline" ? "bg-white border-[#25333A] shadow-sm" : "bg-white/40 border-black/5"
+                }`}>
+                  <div className="text-[10px] text-[#7A8387] uppercase font-bold">Baseline (ERM)</div>
+                  <div className="font-bold capitalize text-[#1E292E] truncate">
+                    {comparison.baseline?.predictedClass}
+                  </div>
+                  <div className="text-[11px] text-[#5A6367]">
+                    {(comparison.baseline?.confidence * 100).toFixed(1)}% Conf
+                  </div>
+                </div>
+
+                <div className={`p-3 rounded-xl border text-xs font-mono space-y-1 ${
+                  activeModel === "corrected" ? "bg-white border-amber-800 shadow-sm" : "bg-white/40 border-black/5"
+                }`}>
+                  <div className="text-[10px] text-amber-800 uppercase font-bold">Corrected (DRO)</div>
+                  <div className="font-bold capitalize text-[#1E292E] truncate">
+                    {comparison.corrected?.predictedClass}
+                  </div>
+                  <div className="text-[11px] text-[#5A6367]">
+                    {(comparison.corrected?.confidence * 100).toFixed(1)}% Conf
+                  </div>
+                </div>
+
+                <div className={`p-3 rounded-xl border text-xs font-mono space-y-1 ${
+                  activeModel === "fusion" ? "bg-white border-emerald-800 shadow-sm" : "bg-white/40 border-black/5"
+                }`}>
+                  <div className="text-[10px] text-emerald-800 uppercase font-bold">Fusion Dual-Stream</div>
+                  <div className="font-bold capitalize text-[#1E292E] truncate">
+                    {comparison.fusion?.predictedClass}
+                  </div>
+                  <div className="text-[11px] text-emerald-700 font-bold">
+                    {(comparison.fusion?.confidence * 100).toFixed(1)}% Conf
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Top-3 Predictions Distribution */}
+            {top3.length > 0 && (
+              <div className="pt-3 border-t border-black/5 space-y-2">
+                <span className="text-[10px] font-mono uppercase text-[#7A8387] font-bold block">
+                  Top-3 Ranked Category Probabilities
+                </span>
+                <div className="grid grid-cols-3 gap-2 text-xs font-mono">
+                  {top3.map((item: any, i: number) => (
+                    <div key={item.class} className="p-2.5 rounded-xl bg-white/70 border border-black/5">
+                      <div className="text-[10px] text-[#7A8387]">Rank #{i + 1}</div>
+                      <div className="font-bold capitalize text-[#1E292E]">{item.class}</div>
+                      <div className="text-[11px] text-emerald-700 font-semibold">
+                        {(item.confidence * 100).toFixed(1)}%
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Full 10-Class Probability Distribution Bar Chart */}
+            <div className="pt-3 border-t border-black/5 space-y-2.5">
+              <span className="text-[10px] font-mono uppercase text-[#7A8387] font-bold block">
+                10-Class Softmax Probability Distribution
+              </span>
+              <div className="space-y-1.5 font-mono text-[11px]">
+                {Object.entries(probabilities).map(([cls, prob]: [string, any]) => {
+                  const pct = Math.round(prob * 100);
+                  const isTop = cls === currData?.predictedClass;
+                  return (
+                    <div key={cls} className="flex items-center gap-2">
+                      <span className={`w-16 capitalize truncate text-right ${isTop ? "font-bold text-[#1E292E]" : "text-[#788186]"}`}>
+                        {cls}
+                      </span>
+                      <div className="flex-1 h-3.5 bg-black/5 rounded-full overflow-hidden relative">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${
+                            isTop ? "bg-[#D96B6B]" : "bg-[#25333A]/40"
+                          }`}
+                          style={{ width: `${Math.max(pct, 2)}%` }}
+                        />
+                      </div>
+                      <span className={`w-10 text-right ${isTop ? "font-bold text-[#D96B6B]" : "text-[#788186]"}`}>
+                        {pct}%
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Epistemic Diagnostic Note */}
+            <div className="p-3 rounded-2xl bg-white/70 border border-black/5 text-[11px] text-[#5A6367] space-y-1">
+              <div className="flex items-center gap-1.5 font-mono font-bold text-[#D96B6B]">
+                <Info className="w-3.5 h-3.5" />
+                <span>Context-Aware Diagnostic Note</span>
+              </div>
+              <p className="leading-relaxed">
+                NICO++ specimens evaluate real-world transfer across 6 environmental domains. When testing on the held-out <strong>water</strong> context, Dual-Stream Fusion and Group DRO demonstrate increased prediction stability compared to standard ERM.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ImageAnalysisContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  const { activeImage, setCustomImage, setDatasetImage, resetToDefault } = useSharedImage();
+  const { activeImage, activeDataset, setActiveDataset, setCustomImage, setDatasetImage, resetToDefault } = useSharedImage();
 
   const isCustomUpload = activeImage.imageType === "custom";
   const specimenId = activeImage.specimenId;
@@ -972,15 +1327,73 @@ function ImageAnalysisContent() {
   const [stabilityError, setStabilityError] = useState<string | null>(null);
   const [stabilityStatusMsg, setStabilityStatusMsg] = useState<string>("");
 
+  // NICO++ Dataset States
+  const [nicoPrediction, setNicoPrediction] = useState<any>(null);
+  const [nicoLoading, setNicoLoading] = useState<boolean>(false);
+  const [nicoError, setNicoError] = useState<string | null>(null);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const runNicoPrediction = async (model: string = modelType, overrideFilename?: string) => {
+    setNicoLoading(true);
+    setNicoError(null);
+    try {
+      const payload: any = {
+        model_type: model,
+      };
+      if (activeImage.imageType === "custom" && activeImage.customBase64) {
+        payload.image_base64 = activeImage.customBase64;
+      } else {
+        payload.filename = overrideFilename || (activeImage.datasetFilename?.startsWith("data/NICO_DG") ? activeImage.datasetFilename : "data/NICO_DG/autumn/airplane/autumn_0000039.jpg");
+      }
+
+      const res = await fetch(`${API_BASE_URL}/api/nico/predict`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.detail || `Server returned HTTP ${res.status}`);
+      }
+
+      const json = await res.json();
+      setNicoPrediction(json);
+    } catch (err: unknown) {
+      console.warn("NICO++ prediction error:", err);
+      setNicoError(err instanceof Error ? err.message : "Failed to run NICO++ prediction");
+    } finally {
+      setNicoLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeDataset === "nico_plus" && activeImage.isHydrated) {
+      runNicoPrediction(modelType);
+    }
+  }, [
+    activeDataset,
+    activeImage.isHydrated,
+    activeImage.displayUrl,
+    activeImage.imageType,
+    activeImage.datasetFilename,
+    modelType,
+  ]);
 
   // Run prediction on active specimen
   const runActivePrediction = async (targetModel?: string) => {
     if (!activeImage.isHydrated) return;
+    const activeM = targetModel || modelType;
+
+    if (activeDataset === "nico_plus" || activeImage.datasetFilename?.includes("NICO")) {
+      runNicoPrediction(activeM);
+      return;
+    }
+
     setLoading(true);
     setError(null);
     try {
-      const activeM = targetModel || modelType;
 
       if (activeImage.imageType === "custom" && activeImage.customBase64) {
         const formData = new FormData();
@@ -1022,12 +1435,12 @@ function ImageAnalysisContent() {
     }
   };
 
-  // Sync from URL params if present
+  // Sync from URL params if present (only for dataset images, never overwrite custom uploads)
   useEffect(() => {
-    if (paramFilename && activeImage.isHydrated && paramFilename !== activeImage.datasetFilename) {
+    if (paramFilename && activeImage.isHydrated && paramFilename !== activeImage.datasetFilename && activeImage.imageType !== "custom") {
       setDatasetImage(paramFilename, paramId || "WB-SELECTED", paramSplit || "test");
     }
-  }, [paramFilename, paramId, paramSplit, activeImage.isHydrated]);
+  }, [paramFilename, paramId, paramSplit, activeImage.isHydrated, activeImage.datasetFilename, activeImage.imageType]);
 
   // Execute inference whenever active image or selected model changes
   useEffect(() => {
@@ -1045,6 +1458,7 @@ function ImageAnalysisContent() {
   // Synchronize Background Stability & Sensitivity Analysis when active specimen OR selected model changes
   useEffect(() => {
     if (!activeImage.isHydrated) return;
+    if (activeDataset === "nico_plus" || activeImage.datasetFilename?.includes("NICO")) return;
 
     // Check if the current stabilityData already corresponds to the active specimen AND current modelType
     const matchesSpecimen =
@@ -1496,22 +1910,59 @@ function ImageAnalysisContent() {
           </div>
 
           <div className="flex items-center gap-3 text-xs font-mono">
+            {/* Dataset Selector Toggle */}
+            <div className="flex items-center gap-1 p-1 bg-black/5 rounded-full border border-[#EAE3D5]">
+              <button
+                onClick={() => {
+                  setActiveDataset("waterbirds");
+                  setDatasetImage("001.Black_footed_Albatross/Black_Footed_Albatross_0046_18.jpg", "WB-0001", "test");
+                }}
+                className={`px-3 py-1 rounded-full text-[11px] font-mono font-medium transition cursor-pointer ${
+                  activeDataset === "waterbirds"
+                    ? "bg-white text-[#1E292E] shadow-xs font-bold"
+                    : "text-[#788186] hover:text-[#1E292E]"
+                }`}
+              >
+                Waterbirds
+              </button>
+              <button
+                onClick={() => {
+                  setActiveDataset("nico_plus");
+                  setDatasetImage("data/NICO_DG/autumn/airplane/autumn_0000039.jpg", "NICO-01", "test");
+                }}
+                className={`px-3 py-1 rounded-full text-[11px] font-mono font-medium transition cursor-pointer flex items-center gap-1.5 ${
+                  activeDataset === "nico_plus"
+                    ? "bg-[#1E292E] text-white shadow-xs font-bold"
+                    : "text-[#788186] hover:text-[#1E292E]"
+                }`}
+              >
+                <span>NICO++</span>
+                <span className="text-[9px] px-1.5 py-0.2 bg-[#D96B6B] text-white rounded-full font-bold">NEW</span>
+              </button>
+            </div>
+
             <div className="real-glass-pill px-3 py-1.5 rounded-full flex items-center gap-2 text-[#4A555B] bg-white/70">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span>PyTorch 2.1</span>
             </div>
 
             <div className="real-glass-pill px-3 py-1.5 rounded-full text-[#4A555B] bg-white/70">
-              <span>CUDA-0 [98%]</span>
+              <span>{activeDataset === "nico_plus" ? "3 NICO++ Models" : "CUDA-0 [98%]"}</span>
             </div>
 
             <button
-              onClick={() => runActivePrediction(modelType)}
-              disabled={loading}
+              onClick={() => {
+                if (activeDataset === "nico_plus") {
+                  runNicoPrediction(modelType);
+                } else {
+                  runActivePrediction(modelType);
+                }
+              }}
+              disabled={loading || nicoLoading}
               title="Re-run inference"
               className="real-glass-pill p-2 rounded-full hover:bg-white text-[#4A555B] transition cursor-pointer"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-[#D96B6B]" : ""}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${(loading || nicoLoading) ? "animate-spin text-[#D96B6B]" : ""}`} />
             </button>
           </div>
         </header>
@@ -1521,6 +1972,9 @@ function ImageAnalysisContent() {
 
           {/* Shared Active Specimen Synchronization Banner */}
           <ActiveSpecimenBanner />
+
+          {activeDataset === "waterbirds" ? (
+            <>
 
           {/* Header Title Section */}
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
@@ -3881,6 +4335,17 @@ function ImageAnalysisContent() {
               ))}
             </div>
           </div>
+        </>
+      ) : (
+        <NicoImageWorkbench
+          nicoResult={nicoPrediction}
+          loading={nicoLoading}
+          activeModel={modelType}
+          onSelectModel={setModelType}
+          onUploadCustom={() => fileInputRef.current?.click()}
+          fileInputRef={fileInputRef}
+        />
+      )}
 
         </main>
 

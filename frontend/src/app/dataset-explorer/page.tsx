@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Magnet from "@/components/Magnet";
+import { useSharedImage } from "@/context/SharedImageContext";
 import { 
   Activity, Database, ShieldAlert, Cpu, Search, Terminal,
   Eye, Download, Play, CheckCircle2, AlertTriangle, ArrowUpRight,
@@ -40,8 +41,273 @@ interface DatasetListResponse {
   items: DatasetItem[];
 }
 
+function NicoDatasetExplorerView({
+  nicoData,
+  loading,
+  page,
+  setPage,
+  filterCategory,
+  setFilterCategory,
+  filterContext,
+  setFilterContext,
+  selectedItem,
+  setSelectedItem,
+  onRefresh,
+}: {
+  nicoData: any;
+  loading: boolean;
+  page: number;
+  setPage: (p: number | ((prev: number) => number)) => void;
+  filterCategory: string;
+  setFilterCategory: (c: string) => void;
+  filterContext: string;
+  setFilterContext: (c: string) => void;
+  selectedItem: any;
+  setSelectedItem: (item: any) => void;
+  onRefresh: () => void;
+}) {
+  const router = useRouter();
+  const { setDatasetImage } = useSharedImage();
+
+  const categories = ["all", "airplane", "bear", "bicycle", "bird", "car", "cat", "dog", "frog", "lion", "ship"];
+  const contexts = [
+    { id: "all", name: "All Contexts" },
+    { id: "autumn", name: "Autumn (Seen)" },
+    { id: "dim", name: "Dim (Seen)" },
+    { id: "grass", name: "Grass (Seen)" },
+    { id: "outdoor", name: "Outdoor (Seen)" },
+    { id: "rock", name: "Rock (Seen)" },
+    { id: "water", name: "Water (Unseen OOD!)" },
+  ];
+
+  const items = nicoData?.items || [];
+  const total = nicoData?.total || 1500;
+  const totalPages = nicoData?.totalPages || 63;
+
+  const handleSelectAndAnalyze = (item: any, route: string) => {
+    setDatasetImage(item.image_path, item.filename, "test");
+    router.push(route);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Title & Quick Stats */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
+        <div>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[#B84E4E] bg-[#FCEBEA] border border-[#F5CCCC] font-mono text-[11px] font-semibold tracking-wider uppercase mb-3">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#D96B6B] animate-ping" />
+            <span>NICO++ BENCHMARK • 10 CATEGORIES × 6 CONTEXT DOMAINS</span>
+          </div>
+          <h1 className="font-editorial text-3xl sm:text-4xl lg:text-[40px] text-[#1E292E] font-bold leading-tight">
+            NICO++ Dataset Explorer
+          </h1>
+          <p className="mt-1.5 text-sm text-[#616B70] leading-relaxed max-w-3xl">
+            Explore 1,500 diagnostic benchmark specimens across 10 categories and 6 contexts (autumn, dim, grass, outdoor, rock, water). Includes held-out unseen context images to evaluate true out-of-distribution generalization.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3 shrink-0">
+          <div className="real-glass-card px-4 py-2 rounded-xl text-xs font-mono shadow-xs border border-white/80">
+            <span className="text-[#8A9195] block text-[10px]">CORPUS TOTAL</span>
+            <strong className="text-[#1E292E] text-base">88,866</strong>
+          </div>
+          <div className="real-glass-card px-4 py-2 rounded-xl text-xs font-mono shadow-xs border border-white/80">
+            <span className="text-[#8A9195] block text-[10px]">DIAGNOSTIC TEST</span>
+            <strong className="text-[#1E292E] text-base">1,500</strong>
+          </div>
+        </div>
+      </div>
+
+      {/* Filter Toolbar */}
+      <div className="real-glass-board rounded-2xl p-4 shadow-xs border border-white/80 flex flex-wrap items-center justify-between gap-4 text-xs font-mono">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Category Filter */}
+          <div className="flex items-center gap-1.5">
+            <span className="text-[#7A8387] uppercase text-[10.5px] font-bold">Category:</span>
+            <select
+              value={filterCategory}
+              onChange={(e) => {
+                setFilterCategory(e.target.value);
+                setPage(1);
+              }}
+              className="real-glass-subcard px-3 py-1.5 rounded-lg bg-white/80 text-[#1E292E] border border-black/10 focus:outline-none cursor-pointer text-xs capitalize"
+            >
+              {categories.map((c) => (
+                <option key={c} value={c} className="capitalize">
+                  {c === "all" ? "All Categories" : c}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Context Filter */}
+          <div className="flex items-center gap-1.5">
+            <span className="text-[#7A8387] uppercase text-[10.5px] font-bold">Context Habitat:</span>
+            <select
+              value={filterContext}
+              onChange={(e) => {
+                setFilterContext(e.target.value);
+                setPage(1);
+              }}
+              className="real-glass-subcard px-3 py-1.5 rounded-lg bg-white/80 text-[#1E292E] border border-black/10 focus:outline-none cursor-pointer text-xs"
+            >
+              {contexts.map((ctx) => (
+                <option key={ctx.id} value={ctx.id}>
+                  {ctx.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-[#7A8387]">
+            Showing <strong>{items.length}</strong> of <strong>{total}</strong> specimens
+          </span>
+          <button
+            onClick={onRefresh}
+            className="p-1.5 rounded-lg bg-white/70 hover:bg-white text-[#5A6367] border border-black/10 transition cursor-pointer"
+            title="Refresh"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-[#D96B6B]" : ""}`} />
+          </button>
+        </div>
+      </div>
+
+      {/* Grid of Specimen Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5">
+        {items.map((item: any) => {
+          const isSelected = selectedItem?.filename === item.filename;
+          const isWater = item.context === "water";
+
+          return (
+            <div
+              key={item.image_path}
+              onClick={() => setSelectedItem(item)}
+              className={`real-glass-card rounded-2xl p-2.5 border transition cursor-pointer flex flex-col justify-between ${
+                isSelected
+                  ? "bg-white border-[#D96B6B] shadow-md ring-2 ring-[#D96B6B]/30"
+                  : "hover:bg-white/90 border-white/80"
+              }`}
+            >
+              <div className="w-full aspect-square relative rounded-xl overflow-hidden bg-neutral-200 border border-black/5 mb-2">
+                <img
+                  src={`${API_BASE_URL}${item.imageUrl}`}
+                  alt={item.category}
+                  className="w-full h-full object-cover"
+                />
+                {isWater && (
+                  <span className="absolute top-1.5 right-1.5 text-[8.5px] font-mono bg-cyan-600 text-white px-1.5 py-0.5 rounded font-bold shadow-xs">
+                    UNSEEN OOD
+                  </span>
+                )}
+              </div>
+
+              <div className="font-mono text-xs space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold capitalize text-[#1E292E] truncate">{item.category}</span>
+                  <span className={`text-[9.5px] px-1.5 py-0.2 rounded capitalize font-medium ${
+                    isWater ? "bg-cyan-100 text-cyan-800" : "bg-black/5 text-[#5A6367]"
+                  }`}>
+                    {item.context}
+                  </span>
+                </div>
+                <div className="text-[10px] text-[#7A8387] truncate">
+                  {item.filename}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Pagination Controls */}
+      <div className="flex items-center justify-between pt-4 border-t border-black/5 font-mono text-xs">
+        <button
+          onClick={() => setPage((p: number) => Math.max(p - 1, 1))}
+          disabled={page <= 1}
+          className="px-4 py-2 rounded-xl bg-white/70 hover:bg-white disabled:opacity-40 border border-black/5 text-[#1E292E] transition flex items-center gap-1.5 cursor-pointer"
+        >
+          <ChevronLeft className="w-4 h-4" />
+          <span>Previous</span>
+        </button>
+
+        <span className="text-[#7A8387]">
+          Page <strong>{page}</strong> of <strong>{totalPages}</strong>
+        </span>
+
+        <button
+          onClick={() => setPage((p: number) => Math.min(p + 1, totalPages))}
+          disabled={page >= totalPages}
+          className="px-4 py-2 rounded-xl bg-white/70 hover:bg-white disabled:opacity-40 border border-black/5 text-[#1E292E] transition flex items-center gap-1.5 cursor-pointer"
+        >
+          <span>Next</span>
+          <ChevronRight className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Floating Action Bar for Selected Specimen */}
+      {selectedItem && (
+        <div className="fixed bottom-6 left-1/2 transform -translate-x-1/2 z-40 max-w-2xl w-full px-4">
+          <div className="real-glass-board rounded-2xl p-3 border border-white/90 shadow-[0_12px_36px_rgba(30,41,46,0.15)] flex items-center justify-between gap-4 backdrop-blur-xl bg-white/90">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-xl overflow-hidden relative shrink-0 border border-white/90 bg-[#EFECE4]">
+                <img
+                  src={`${API_BASE_URL}${selectedItem.imageUrl}`}
+                  alt={selectedItem.category}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <div className="font-mono text-xs">
+                <div className="font-bold text-[#1E292E] capitalize flex items-center gap-2">
+                  <span>{selectedItem.category}</span>
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold capitalize ${
+                    selectedItem.context === "water" ? "bg-cyan-100 text-cyan-800" : "bg-black/5 text-[#5A6367]"
+                  }`}>
+                    {selectedItem.context} {selectedItem.context === "water" && "(Unseen OOD)"}
+                  </span>
+                </div>
+                <div className="text-[10px] text-[#788186] truncate max-w-xs">
+                  {selectedItem.filename}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                onClick={() => handleSelectAndAnalyze(selectedItem, "/image-analysis")}
+                className="px-3.5 py-2 rounded-xl text-xs font-mono font-medium text-white bg-[#25333A] hover:bg-[#1A2429] transition cursor-pointer flex items-center gap-1.5"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>Image Analysis</span>
+              </button>
+
+              <button
+                onClick={() => handleSelectAndAnalyze(selectedItem, "/grad-cam")}
+                className="px-3.5 py-2 rounded-xl text-xs font-mono font-medium text-white bg-[#D96B6B] hover:bg-[#C45252] shadow-xs transition cursor-pointer flex items-center gap-1.5"
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>Grad-CAM</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function DatasetExplorerPage() {
   const router = useRouter();
+  const { activeDataset, setActiveDataset } = useSharedImage();
+
+  // NICO++ Explorer State
+  const [nicoData, setNicoData] = useState<any>(null);
+  const [nicoPage, setNicoPage] = useState<number>(1);
+  const [nicoFilterCategory, setNicoFilterCategory] = useState<string>("all");
+  const [nicoFilterContext, setNicoFilterContext] = useState<string>("all");
+  const [nicoSelectedItem, setNicoSelectedItem] = useState<any>(null);
+  const [nicoLoading, setNicoLoading] = useState<boolean>(false);
 
   // Navigation & filter states
   const [activeSplit, setActiveSplit] = useState<string>("test");
@@ -118,6 +384,40 @@ export default function DatasetExplorerPage() {
       setLoading(false);
     }
   };
+
+  const fetchNicoItems = async () => {
+    setNicoLoading(true);
+    try {
+      const params = new URLSearchParams({
+        page: nicoPage.toString(),
+        limit: "24",
+      });
+      if (nicoFilterCategory !== "all") {
+        params.append("category", nicoFilterCategory);
+      }
+      if (nicoFilterContext !== "all") {
+        params.append("context", nicoFilterContext);
+      }
+      const res = await fetch(`${API_BASE_URL}/api/nico/samples?${params.toString()}`);
+      if (res.ok) {
+        const json = await res.json();
+        setNicoData(json);
+        if (json.items && json.items.length > 0 && !nicoSelectedItem) {
+          setNicoSelectedItem(json.items[0]);
+        }
+      }
+    } catch (err) {
+      console.error("NICO++ samples fetch error:", err);
+    } finally {
+      setNicoLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeDataset === "nico_plus") {
+      fetchNicoItems();
+    }
+  }, [activeDataset, nicoPage, nicoFilterCategory, nicoFilterContext]);
 
   useEffect(() => {
     fetchItems();
@@ -335,11 +635,13 @@ export default function DatasetExplorerPage() {
             </span>
           </div>
           <div className="text-xs font-bold text-[#1E292E]">ResNet-50 v1.5</div>
-          <div className="text-[11px] text-[#717A7E] mb-2 font-mono">Waterbirds (ERM Baseline)</div>
+          <div className="text-[11px] text-[#717A7E] mb-2 font-mono">
+            {activeDataset === "waterbirds" ? "Waterbirds (ERM Baseline)" : "NICO++ (DG Baseline)"}
+          </div>
           
           <div className="pt-2 border-t border-[#EAE3D5] flex items-center justify-between text-xs font-mono">
-            <span className="text-[#838B90] text-[11px]">Worst-Group Acc</span>
-            <strong className="text-[#D96B6B] font-bold">42.8%</strong>
+            <span className="text-[#838B90] text-[11px]">{activeDataset === "waterbirds" ? "Worst-Group Acc" : "Overall Test Acc"}</span>
+            <strong className="text-[#D96B6B] font-bold">{activeDataset === "waterbirds" ? "42.8%" : "89.53%"}</strong>
           </div>
         </div>
       </aside>
@@ -357,40 +659,62 @@ export default function DatasetExplorerPage() {
               type="text" 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search image ID, species, filename..."
+              placeholder={activeDataset === "waterbirds" ? "Search image ID, species, filename..." : "Search NICO++ specimens..."}
               className="bg-transparent text-xs text-[#1E292E] placeholder-[#8C9498] focus:outline-none w-full font-mono"
             />
           </form>
 
           <div className="flex items-center gap-3 text-xs font-mono">
+            {/* Dataset Selector Toggle */}
+            <div className="bg-black/5 p-1 rounded-full flex items-center gap-1 border border-black/5">
+              <button
+                onClick={() => setActiveDataset("waterbirds")}
+                className={`px-3 py-1 rounded-full text-[11px] font-mono font-medium transition cursor-pointer ${
+                  activeDataset === "waterbirds"
+                    ? "bg-white text-[#1E292E] shadow-xs font-bold"
+                    : "text-[#788186] hover:text-[#1E292E]"
+                }`}
+              >
+                Waterbirds
+              </button>
+              <button
+                onClick={() => setActiveDataset("nico_plus")}
+                className={`px-3 py-1 rounded-full text-[11px] font-mono font-medium transition cursor-pointer flex items-center gap-1.5 ${
+                  activeDataset === "nico_plus"
+                    ? "bg-[#1E292E] text-white shadow-xs font-bold"
+                    : "text-[#788186] hover:text-[#1E292E]"
+                }`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                NICO++ (DG)
+              </button>
+            </div>
+
             <div className="real-glass-pill px-3 py-1.5 rounded-full flex items-center gap-2 text-[#4A555B] bg-white/70">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span>PyTorch 2.1</span>
             </div>
 
-            <div className="real-glass-pill px-3 py-1.5 rounded-full text-[#4A555B] bg-white/70">
-              <span>CUDA-0 [98%]</span>
-            </div>
-
             <div className="real-glass-pill px-3 py-1.5 rounded-full flex items-center gap-1.5 text-cyan-800 bg-cyan-50/70 border-cyan-200">
               <Database className="w-3.5 h-3.5 text-cyan-600" />
-              <span>Test Set: 5,794</span>
+              <span>{activeDataset === "waterbirds" ? "Test Set: 5,794" : "Corpus: 88,866"}</span>
             </div>
 
             <button
-              onClick={fetchItems}
-              disabled={loading}
+              onClick={activeDataset === "waterbirds" ? fetchItems : fetchNicoItems}
+              disabled={activeDataset === "waterbirds" ? loading : nicoLoading}
               title="Refresh dataset from backend"
               className="real-glass-pill p-2 rounded-full hover:bg-white text-[#4A555B] transition cursor-pointer"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-[#D96B6B]" : ""}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${(activeDataset === "waterbirds" ? loading : nicoLoading) ? "animate-spin text-[#D96B6B]" : ""}`} />
             </button>
           </div>
         </header>
 
         {/* Explorer Workspace */}
         <main className="p-8 max-w-7xl w-full mx-auto space-y-6">
-          
+          {activeDataset === "waterbirds" ? (
+            <>
           {/* Header Title Section */}
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
             <div>
@@ -761,13 +1085,29 @@ export default function DatasetExplorerPage() {
               </form>
             </div>
           )}
+          </>
+        ) : (
+          <NicoDatasetExplorerView
+            nicoData={nicoData}
+            loading={nicoLoading}
+            page={nicoPage}
+            setPage={setNicoPage}
+            filterCategory={nicoFilterCategory}
+            setFilterCategory={setNicoFilterCategory}
+            filterContext={nicoFilterContext}
+            setFilterContext={setNicoFilterContext}
+            selectedItem={nicoSelectedItem}
+            setSelectedItem={setNicoSelectedItem}
+            onRefresh={fetchNicoItems}
+          />
+        )}
 
         </main>
 
         {/* =========================================================================
             BOTTOM FLOATING ACTION BAR (EXACT MATCH TO STITCH SPECIFICATION)
             ========================================================================= */}
-        {selectedItem && (
+        {activeDataset === "waterbirds" && selectedItem && (
           <div className="fixed bottom-6 left-1/2 transform -translate-x-1/2 z-40 max-w-2xl w-full px-4">
             <div className="real-glass-board rounded-2xl p-3 border border-white/90 shadow-[0_12px_36px_rgba(30,41,46,0.15)] flex items-center justify-between gap-4 backdrop-blur-xl bg-white/85">
               

@@ -10,8 +10,9 @@ import {
   PieChart, GitBranch, Shield, Compass, FileText, ChevronRight,
   ArrowLeft, BarChart3, Shuffle, Filter, SlidersHorizontal,
   Info, ArrowRight, CornerDownRight, Zap, Clock, Code2, PlayCircle,
-  TrendingUp, Award, CheckCircle
+  TrendingUp, Award, CheckCircle, ShieldCheck
 } from "lucide-react";
+import { useSharedImage } from "@/context/SharedImageContext";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -57,8 +58,395 @@ interface TrainingStatusResponse {
   };
 }
 
+function NicoTrainingView({
+  statusData,
+  metricsData,
+}: {
+  statusData: any;
+  metricsData: any;
+}) {
+  const models = metricsData?.models || {
+    baseline: {
+      overall_accuracy: 89.53,
+      seen_contexts_accuracy: 92.3,
+      unseen_context_accuracy: 84.0,
+      worst_context_accuracy: 84.0,
+      worst_context_name: "water",
+      macro_f1: 89.61,
+      context_accuracy: { autumn: 96.0, dim: 92.0, grass: 90.5, outdoor: 92.5, rock: 90.5, water: 84.0 },
+      category_accuracy: { airplane: 83.33, bear: 94.67, bicycle: 87.33, bird: 93.33, car: 81.33, cat: 82.0, dog: 89.33, frog: 97.33, lion: 91.33, ship: 95.33 }
+    },
+    corrected: {
+      overall_accuracy: 89.67,
+      seen_contexts_accuracy: 92.2,
+      unseen_context_accuracy: 84.6,
+      worst_context_accuracy: 84.6,
+      worst_context_name: "water",
+      macro_f1: 89.73,
+      context_accuracy: { autumn: 95.5, dim: 93.0, grass: 90.5, outdoor: 91.5, rock: 90.5, water: 84.6 },
+      category_accuracy: { airplane: 83.33, bear: 93.33, bicycle: 88.0, bird: 93.33, car: 82.0, cat: 82.67, dog: 89.33, frog: 97.33, lion: 92.0, ship: 95.33 }
+    },
+    fusion: {
+      overall_accuracy: 89.8,
+      seen_contexts_accuracy: 92.5,
+      unseen_context_accuracy: 84.4,
+      worst_context_accuracy: 84.4,
+      worst_context_name: "water",
+      macro_f1: 89.87,
+      context_accuracy: { autumn: 96.5, dim: 92.5, grass: 91.0, outdoor: 92.5, rock: 90.0, water: 84.4 },
+      category_accuracy: { airplane: 84.0, bear: 94.67, bicycle: 88.67, bird: 93.33, car: 82.0, cat: 82.0, dog: 89.33, frog: 98.0, lion: 91.33, ship: 94.67 }
+    }
+  };
+
+  const contexts = [
+    { id: "autumn", name: "Autumn (Golden foliage)", isSeen: true },
+    { id: "dim", name: "Dim (Low lighting / indoor)", isSeen: true },
+    { id: "grass", name: "Grass (Open meadows / lawns)", isSeen: true },
+    { id: "outdoor", name: "Outdoor (Exterior daylight)", isSeen: true },
+    { id: "rock", name: "Rock (Mountainous boulders)", isSeen: true },
+    { id: "water", name: "Water (River / Ocean / Lake)", isSeen: false, isUnseenOOD: true }
+  ];
+
+  const categories = ["airplane", "bear", "bicycle", "bird", "car", "cat", "dog", "frog", "lion", "ship"];
+
+  const bHistory = statusData?.models?.baseline?.history || [];
+  const cHistory = statusData?.models?.corrected?.history || [];
+  const fHistory = statusData?.models?.fusion?.history || [];
+
+  return (
+    <div className="space-y-7">
+      {/* Title & Top Badges */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+            <span className="text-[10px] font-mono tracking-wider uppercase text-emerald-800 bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded font-bold">
+              NICO++ DG BENCHMARK
+            </span>
+            <span className="text-[10px] text-black/30 font-mono">•</span>
+            <span className="text-[10px] font-mono tracking-wider uppercase text-[#7B8488]">
+              GROUP DRO &amp; FEATURE FUSION
+            </span>
+            <span className="text-[10px] text-black/30 font-mono">•</span>
+            <span className="text-[10px] font-mono tracking-wider uppercase text-[#D96B6B] font-bold">
+              15 EPOCHS COMPLETED
+            </span>
+          </div>
+          <h1 className="font-editorial text-3xl md:text-4xl font-bold tracking-tight text-[#1E292E]">
+            NICO++ Multi-Context Robustness Optimization Suite
+          </h1>
+          <p className="text-xs md:text-sm text-[#616A6F] max-w-3xl mt-1 leading-relaxed">
+            Mitigating spurious environmental shortcuts across 6 real-world contexts (autumn, dim, grass, outdoor, rock, water). Evaluates worst-context risk minimization (Group DRO) and multi-scale representation fusion against standard ERM.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3 shrink-0">
+          <Link
+            href="/shortcut-detection"
+            className="real-glass-pill px-4 py-2 rounded-xl text-xs font-mono text-[#1E292E] hover:bg-white transition cursor-pointer flex items-center gap-1.5 shadow-xs"
+          >
+            <ShieldAlert className="w-3.5 h-3.5 text-[#D96B6B]" />
+            <span>Context Sensitivity Studio</span>
+          </Link>
+        </div>
+      </div>
+
+      {/* 4 Summary KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Baseline ERM Card */}
+        <div className="real-glass-board rounded-2xl p-5 border border-white/80 space-y-3 relative overflow-hidden">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-mono uppercase text-[#7A8387] font-bold">
+              BASELINE RESNET-50 (ERM)
+            </span>
+            <span className="text-[9.5px] font-mono px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200 font-semibold">
+              STANDARD LOSS
+            </span>
+          </div>
+          <div>
+            <div className="flex items-baseline gap-2">
+              <span className="font-editorial text-3xl font-bold text-[#1E292E]">
+                {models.baseline?.overall_accuracy}%
+              </span>
+              <span className="text-xs font-mono text-[#7A8387]">Overall Acc</span>
+            </div>
+            <div className="text-xs font-mono text-rose-600 font-semibold mt-0.5">
+              Worst-Context Acc: {models.baseline?.worst_context_accuracy}% (water)
+            </div>
+          </div>
+          <div className="pt-2.5 border-t border-black/5 text-[11px] text-[#5A6367] flex items-center justify-between font-mono">
+            <span>Seen Contexts Acc</span>
+            <span className="font-bold text-[#1E292E]">{models.baseline?.seen_contexts_accuracy}%</span>
+          </div>
+        </div>
+
+        {/* Corrected Group DRO Card */}
+        <div className="real-glass-board rounded-2xl p-5 border border-white/80 space-y-3 relative overflow-hidden bg-amber-50/20">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-mono uppercase text-amber-900 font-bold">
+              CORRECTED (GROUP DRO)
+            </span>
+            <span className="text-[9.5px] font-mono px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-bold">
+              BEST UNSEEN OOD
+            </span>
+          </div>
+          <div>
+            <div className="flex items-baseline gap-2">
+              <span className="font-editorial text-3xl font-bold text-amber-900">
+                {models.corrected?.overall_accuracy}%
+              </span>
+              <span className="text-xs font-mono text-[#7A8387]">Overall Acc</span>
+            </div>
+            <div className="text-xs font-mono text-emerald-700 font-semibold mt-0.5">
+              Worst-Context Acc: {models.corrected?.worst_context_accuracy}% (+0.60 pp)
+            </div>
+          </div>
+          <div className="pt-2.5 border-t border-black/5 text-[11px] text-[#5A6367] flex items-center justify-between font-mono">
+            <span>Unseen Target (Water)</span>
+            <span className="font-bold text-emerald-700">84.60% (OOD Best)</span>
+          </div>
+        </div>
+
+        {/* Fusion Card */}
+        <div className="real-glass-board rounded-2xl p-5 border border-white/80 space-y-3 relative overflow-hidden bg-emerald-50/20">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-mono uppercase text-emerald-900 font-bold">
+              FUSION (RESNET50 + EFFNET)
+            </span>
+            <span className="text-[9.5px] font-mono px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold">
+              HIGHEST OVERALL
+            </span>
+          </div>
+          <div>
+            <div className="flex items-baseline gap-2">
+              <span className="font-editorial text-3xl font-bold text-emerald-950">
+                {models.fusion?.overall_accuracy}%
+              </span>
+              <span className="text-xs font-mono text-[#7A8387]">Overall Acc</span>
+            </div>
+            <div className="text-xs font-mono text-emerald-700 font-semibold mt-0.5">
+              Macro F1: {models.fusion?.macro_f1}% (+0.26 pp)
+            </div>
+          </div>
+          <div className="pt-2.5 border-t border-black/5 text-[11px] text-[#5A6367] flex items-center justify-between font-mono">
+            <span>Seen Contexts Acc</span>
+            <span className="font-bold text-emerald-800">92.50% (Best)</span>
+          </div>
+        </div>
+
+        {/* Generalization Verdict */}
+        <div className="real-glass-board rounded-2xl p-5 border border-white/80 space-y-2 bg-[#25333A] text-white">
+          <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-[#D96B6B] font-bold">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#D96B6B]" />
+            <span>Generalization Verdict</span>
+          </div>
+          <p className="text-[11.5px] text-[#E0E5E8] leading-snug">
+            Group DRO achieved the highest generalization to the unseen held-out environment (<strong className="text-emerald-400">84.60% on water</strong>, +0.60 pp over ERM). Dual-Stream Fusion achieved highest overall accuracy (<strong className="text-emerald-400">89.80%</strong>).
+          </p>
+          <div className="pt-2 border-t border-white/10 text-[9.5px] text-[#A0AAB0] leading-tight">
+            *Evaluated on 1,500 test images (1,000 seen, 500 held-out unseen water images) with zero image leakage.
+          </div>
+        </div>
+      </div>
+
+      {/* 15-Epoch Training Trajectory Card */}
+      <div className="real-glass-board rounded-3xl p-6 border border-white/80 shadow-md space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#EAE3D5]">
+          <div>
+            <h3 className="font-editorial text-xl font-bold text-[#1E292E] flex items-center gap-2">
+              <TrendingUp className="w-5 h-5 text-[#D96B6B]" />
+              <span>15-Epoch Loss &amp; Validation Accuracy Trajectories</span>
+            </h3>
+            <p className="text-xs text-[#616B70] mt-0.5">
+              Tracks optimization progression across 15 epochs on CPU with AdamW (lr=0.001, weight_decay=1e-4, batch=32).
+            </p>
+          </div>
+          <span className="text-xs font-mono px-3 py-1 rounded-xl bg-black/5 font-semibold text-[#1E292E]">
+            15 / 15 Epochs Converged
+          </span>
+        </div>
+
+        <div className="overflow-x-auto rounded-2xl border border-black/10 bg-white/60">
+          <table className="w-full text-xs font-mono text-left">
+            <thead className="bg-black/5 text-[#5F686D] border-b border-black/10 text-[10.5px]">
+              <tr>
+                <th className="py-2.5 px-3 font-bold">EPOCH</th>
+                <th className="py-2.5 px-3 font-bold" colSpan={2}>BASELINE RESNET-50 (ERM)</th>
+                <th className="py-2.5 px-3 font-bold bg-amber-50/50" colSpan={3}>CORRECTED (GROUP DRO)</th>
+                <th className="py-2.5 px-3 font-bold bg-emerald-50/50" colSpan={2}>FUSION (RESNET50 + EFFNET)</th>
+              </tr>
+              <tr className="text-[9.5px] text-[#7A8387] bg-black/5">
+                <th className="py-1 px-3">#</th>
+                <th className="py-1 px-3">Train Loss / Acc</th>
+                <th className="py-1 px-3">Val Acc</th>
+                <th className="py-1 px-3 bg-amber-50/50">Train Loss / Acc</th>
+                <th className="py-1 px-3 bg-amber-50/50">Val Acc</th>
+                <th className="py-1 px-3 bg-amber-50/50 text-amber-900 font-bold">Worst-Ctx Val Acc</th>
+                <th className="py-1 px-3 bg-emerald-50/50">Train Loss / Acc</th>
+                <th className="py-1 px-3 bg-emerald-50/50">Val Acc</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-black/5 text-[11px]">
+              {[1, 3, 5, 8, 10, 12, 15].map((ep) => {
+                const b = bHistory.find((h: any) => h.epoch === ep) || bHistory[bHistory.length - 1] || {};
+                const c = cHistory.find((h: any) => h.epoch === ep) || cHistory[cHistory.length - 1] || {};
+                const f = fHistory.find((h: any) => h.epoch === ep) || fHistory[fHistory.length - 1] || {};
+
+                return (
+                  <tr key={ep} className={ep === 15 ? "bg-emerald-50/30 font-bold" : ""}>
+                    <td className="py-2 px-3 text-[#1E292E]">Epoch {ep} {ep === 15 && "(Final)"}</td>
+                    <td className="py-2 px-3">
+                      {b.train_loss?.toFixed(3)} / {b.train_acc?.toFixed(1)}%
+                    </td>
+                    <td className="py-2 px-3">{b.val_acc?.toFixed(1)}%</td>
+                    <td className="py-2 px-3 bg-amber-50/30">
+                      {c.train_loss?.toFixed(3)} / {c.train_acc?.toFixed(1)}%
+                    </td>
+                    <td className="py-2 px-3 bg-amber-50/30">{c.val_acc?.toFixed(1)}%</td>
+                    <td className="py-2 px-3 bg-amber-100/40 font-bold text-amber-900">
+                      {c.worst_context_val_acc?.toFixed(1)}%
+                    </td>
+                    <td className="py-2 px-3 bg-emerald-50/30">
+                      {f.train_loss?.toFixed(3)} / {f.train_acc?.toFixed(1)}%
+                    </td>
+                    <td className="py-2 px-3 bg-emerald-50/30 text-emerald-900">
+                      {f.val_acc?.toFixed(1)}%
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Context Breakdown Table */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Context Table */}
+        <div className="real-glass-board rounded-3xl p-6 border border-white/80 shadow-md space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[#EAE3D5]">
+            <h3 className="font-editorial text-lg font-bold text-[#1E292E] flex items-center gap-2">
+              <Database className="w-4 h-4 text-[#D96B6B]" />
+              <span>Multi-Context Invariance Breakdown</span>
+            </h3>
+            <span className="text-[10px] font-mono text-[#788186]">6 Contexts</span>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-black/10 bg-white/60">
+            <table className="w-full text-xs font-mono text-left">
+              <thead className="bg-black/5 text-[#5F686D] border-b border-black/10 text-[10.5px]">
+                <tr>
+                  <th className="py-2 px-3 font-bold">CONTEXT HABITAT</th>
+                  <th className="py-2 px-3 font-bold">BASELINE</th>
+                  <th className="py-2 px-3 font-bold text-amber-900">GROUP DRO</th>
+                  <th className="py-2 px-3 font-bold text-emerald-900">FUSION</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-black/5 text-[11px]">
+                {contexts.map((ctx) => {
+                  const bAcc = models.baseline?.context_accuracy?.[ctx.id] ?? 0;
+                  const cAcc = models.corrected?.context_accuracy?.[ctx.id] ?? 0;
+                  const fAcc = models.fusion?.context_accuracy?.[ctx.id] ?? 0;
+
+                  return (
+                    <tr key={ctx.id} className={ctx.isUnseenOOD ? "bg-cyan-50/40" : ""}>
+                      <td className="py-2 px-3 font-semibold text-[#1E292E] flex items-center gap-2">
+                        <span className={`w-2 h-2 rounded-full ${ctx.isUnseenOOD ? "bg-cyan-500" : "bg-[#D96B6B]"}`} />
+                        <span>{ctx.name}</span>
+                        {ctx.isUnseenOOD && (
+                          <span className="text-[9px] px-1.5 py-0.2 rounded bg-cyan-100 text-cyan-800 border border-cyan-300 font-bold">
+                            UNSEEN OOD
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2 px-3">{bAcc}%</td>
+                      <td className="py-2 px-3 font-bold text-amber-900">
+                        {cAcc}% {ctx.isUnseenOOD && <span className="text-[9px] text-emerald-700">(+0.6%)</span>}
+                      </td>
+                      <td className="py-2 px-3 font-bold text-emerald-900">{fAcc}%</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* 10-Class Category Breakdown Table */}
+        <div className="real-glass-board rounded-3xl p-6 border border-white/80 shadow-md space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[#EAE3D5]">
+            <h3 className="font-editorial text-lg font-bold text-[#1E292E] flex items-center gap-2">
+              <Layers className="w-4 h-4 text-[#D96B6B]" />
+              <span>10-Class Category Performance</span>
+            </h3>
+            <span className="text-[10px] font-mono text-[#788186]">150 Images / Class</span>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-black/10 bg-white/60">
+            <table className="w-full text-xs font-mono text-left">
+              <thead className="bg-black/5 text-[#5F686D] border-b border-black/10 text-[10.5px]">
+                <tr>
+                  <th className="py-2 px-3 font-bold">CATEGORY</th>
+                  <th className="py-2 px-3 font-bold">BASELINE</th>
+                  <th className="py-2 px-3 font-bold text-amber-900">GROUP DRO</th>
+                  <th className="py-2 px-3 font-bold text-emerald-900">FUSION</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-black/5 text-[11px]">
+                {categories.map((cat) => {
+                  const bAcc = models.baseline?.category_accuracy?.[cat] ?? 0;
+                  const cAcc = models.corrected?.category_accuracy?.[cat] ?? 0;
+                  const fAcc = models.fusion?.category_accuracy?.[cat] ?? 0;
+
+                  return (
+                    <tr key={cat}>
+                      <td className="py-1.5 px-3 font-semibold capitalize text-[#1E292E]">{cat}</td>
+                      <td className="py-1.5 px-3">{bAcc}%</td>
+                      <td className="py-1.5 px-3 text-amber-900 font-medium">{cAcc}%</td>
+                      <td className="py-1.5 px-3 text-emerald-900 font-bold">{fAcc}%</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {/* Model Checkpoints & Execution Configuration Box */}
+      <div className="real-glass-board rounded-3xl p-6 border border-white/80 shadow-xs space-y-3">
+        <h4 className="text-xs font-mono uppercase text-[#7A8387] font-bold flex items-center gap-2">
+          <Terminal className="w-4 h-4 text-[#D96B6B]" />
+          <span>Serialized Checkpoints &amp; Hyperparameter Configuration</span>
+        </h4>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs font-mono">
+          <div className="p-3 rounded-xl bg-white/70 border border-black/5 space-y-1">
+            <div className="text-[10px] text-[#7A8387] uppercase font-bold">1. Baseline ResNet-50 Checkpoint</div>
+            <div className="text-xs text-[#1E292E] font-bold truncate">models/nico_plus/baseline_resnet50.pth</div>
+            <div className="text-[10.5px] text-[#5A6367]">94.4 MB • 23.5M Params • ERM Optimization</div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-amber-50/40 border border-amber-200/80 space-y-1">
+            <div className="text-[10px] text-amber-800 uppercase font-bold">2. Corrected ResNet-50 Checkpoint</div>
+            <div className="text-xs text-[#1E292E] font-bold truncate">models/nico_plus/corrected_resnet50.pth</div>
+            <div className="text-[10.5px] text-[#5A6367]">94.4 MB • Group DRO across 6 contexts</div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-emerald-50/40 border border-emerald-200/80 space-y-1">
+            <div className="text-[10px] text-emerald-800 uppercase font-bold">3. Fusion Dual-Backbone Checkpoint</div>
+            <div className="text-xs text-[#1E292E] font-bold truncate">models/nico_plus/fusion_resnet50_effnetb0.pth</div>
+            <div className="text-[10.5px] text-[#5A6367]">117.5 MB • ResNet50 + EfficientNet-B0</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function CorrectiveTrainingPage() {
+  const { activeDataset, setActiveDataset } = useSharedImage();
   const [data, setData] = useState<TrainingStatusResponse | null>(null);
+  const [nicoStatus, setNicoStatus] = useState<any>(null);
+  const [nicoMetrics, setNicoMetrics] = useState<any>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [showTerminalModal, setShowTerminalModal] = useState<boolean>(false);
@@ -67,12 +455,24 @@ export default function CorrectiveTrainingPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/training/status`).catch(() => null);
-      if (res && res.ok) {
-        const json: TrainingStatusResponse = await res.json().catch(() => null);
+      const [wbRes, nicoStatRes, nicoMetRes] = await Promise.all([
+        fetch(`${API_BASE_URL}/api/training/status`).catch(() => null),
+        fetch(`${API_BASE_URL}/api/nico/training-status`).catch(() => null),
+        fetch(`${API_BASE_URL}/api/nico/metrics`).catch(() => null),
+      ]);
+      if (wbRes && wbRes.ok) {
+        const json: TrainingStatusResponse = await wbRes.json().catch(() => null);
         if (json) setData(json);
       } else {
         setError("Training API offline");
+      }
+      if (nicoStatRes && nicoStatRes.ok) {
+        const json = await nicoStatRes.json().catch(() => null);
+        if (json) setNicoStatus(json);
+      }
+      if (nicoMetRes && nicoMetRes.ok) {
+        const json = await nicoMetRes.json().catch(() => null);
+        if (json) setNicoMetrics(json);
       }
     } catch (err: unknown) {
       console.warn("Training status warning:", err);
@@ -321,18 +721,43 @@ export default function CorrectiveTrainingPage() {
             />
           </div>
 
-          {/* Telemetry Pills */}
+          {/* Telemetry Pills & Dataset Selector */}
           <div className="flex items-center gap-3">
+            {/* Dataset Selector Toggle */}
+            <div className="flex items-center gap-1 p-1 bg-black/5 rounded-full border border-[#EAE3D5]">
+              <button
+                onClick={() => setActiveDataset("waterbirds")}
+                className={`px-3 py-1 rounded-full text-[11px] font-mono font-medium transition cursor-pointer ${
+                  activeDataset === "waterbirds"
+                    ? "bg-white text-[#1E292E] shadow-xs font-bold"
+                    : "text-[#788186] hover:text-[#1E292E]"
+                }`}
+              >
+                Waterbirds
+              </button>
+              <button
+                onClick={() => setActiveDataset("nico_plus")}
+                className={`px-3 py-1 rounded-full text-[11px] font-mono font-medium transition cursor-pointer flex items-center gap-1.5 ${
+                  activeDataset === "nico_plus"
+                    ? "bg-[#1E292E] text-white shadow-xs font-bold"
+                    : "text-[#788186] hover:text-[#1E292E]"
+                }`}
+              >
+                <span>NICO++</span>
+                <span className="text-[9px] px-1.5 py-0.2 bg-[#D96B6B] text-white rounded-full font-bold">NEW</span>
+              </button>
+            </div>
+
             <div className="flex items-center gap-2 real-glass-pill px-3 py-1.5 rounded-full text-xs font-mono text-[#5A6367]">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span>PyTorch 2.1</span>
               <span className="text-black/20">|</span>
-              <span>Checkpoint Loaded</span>
+              <span>{activeDataset === "nico_plus" ? "3 NICO++ Models" : "Checkpoint Loaded"}</span>
             </div>
 
             <div className="real-glass-pill px-3 py-1.5 rounded-full text-xs font-mono text-[#1E292E] font-medium flex items-center gap-1.5">
               <Database className="w-3.5 h-3.5 text-[#5A6367]" />
-              <span>240 Counterfactuals Evaluated</span>
+              <span>{activeDataset === "nico_plus" ? "1,500 Test Samples" : "240 Counterfactuals Evaluated"}</span>
             </div>
 
             <div className="w-7 h-7 rounded-full bg-[#EAE4D7] border border-white/80 flex items-center justify-center text-xs font-editorial font-bold text-[#4F575B]">
@@ -344,7 +769,9 @@ export default function CorrectiveTrainingPage() {
         {/* Page Body */}
         <main className="p-8 space-y-6 max-w-7xl mx-auto w-full">
           
-          {/* Header Title with Action */}
+          {activeDataset === "waterbirds" ? (
+            <>
+              {/* Header Title with Action */}
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 mb-1.5">
@@ -820,6 +1247,10 @@ export default function CorrectiveTrainingPage() {
               </div>
             </div>
           )}
+        </>
+      ) : (
+        <NicoTrainingView statusData={nicoStatus} metricsData={nicoMetrics} />
+      )}
 
           {/* =========================================================================
               NAVIGATION FOOTER

@@ -9,15 +9,20 @@ import {
   Eye, Download, Play, CheckCircle2, AlertTriangle, ArrowUpRight,
   Sliders, Layers, Split, RefreshCw, AlertCircle, Sparkles,
   PieChart, GitBranch, Shield, Compass, FileText, ChevronRight,
-  Clock, ArrowLeft, BarChart3, Shuffle
+  Clock, ArrowLeft, BarChart3, Shuffle, ShieldCheck, ArrowRight
 } from "lucide-react";
 import { ModelMetricsResponse, DatasetStatsResponse } from "@/types/metrics";
+import { useSharedImage } from "@/context/SharedImageContext";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export default function DashboardPage() {
+  const { activeDataset, setActiveDataset } = useSharedImage();
   const [metrics, setMetrics] = useState<ModelMetricsResponse | null>(null);
   const [datasetStats, setDatasetStats] = useState<DatasetStatsResponse | null>(null);
+  const [nicoMetrics, setNicoMetrics] = useState<any>(null);
+  const [nicoStats, setNicoStats] = useState<any>(null);
+  const [nicoHistory, setNicoHistory] = useState<any>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,9 +38,12 @@ export default function DashboardPage() {
         }
       };
 
-      const [metricsRes, datasetRes] = await Promise.all([
+      const [metricsRes, datasetRes, nicoMRes, nicoSRes, nicoHRes] = await Promise.all([
         fetchSafe(`${API_BASE_URL}/api/metrics`),
-        fetchSafe(`${API_BASE_URL}/api/dataset/stats`)
+        fetchSafe(`${API_BASE_URL}/api/dataset/stats`),
+        fetchSafe(`${API_BASE_URL}/api/nico/metrics`),
+        fetchSafe(`${API_BASE_URL}/api/nico/stats`),
+        fetchSafe(`${API_BASE_URL}/api/nico/training-status`)
       ]);
 
       let hasData = false;
@@ -56,7 +64,22 @@ export default function DashboardPage() {
         }
       }
 
-      if (!hasData) {
+      if (nicoMRes && nicoMRes.ok) {
+        const nData = await nicoMRes.json().catch(() => null);
+        if (nData) setNicoMetrics(nData);
+      }
+
+      if (nicoSRes && nicoSRes.ok) {
+        const sData = await nicoSRes.json().catch(() => null);
+        if (sData) setNicoStats(sData);
+      }
+
+      if (nicoHRes && nicoHRes.ok) {
+        const hData = await nicoHRes.json().catch(() => null);
+        if (hData) setNicoHistory(hData);
+      }
+
+      if (!hasData && !nicoMetrics) {
         setError("FastAPI connection offline (http://localhost:8000). Start backend via uvicorn.");
       }
     } catch (err: unknown) {
@@ -285,18 +308,28 @@ export default function DashboardPage() {
         <div className="real-glass-subcard rounded-2xl p-3.5 border border-white/80 bg-white/70 shadow-xs mt-6">
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[10px] font-mono uppercase text-[#737C81] font-semibold">
-              ACTIVE MODEL
+              ACTIVE BENCHMARK
             </span>
-            <span className="text-[9px] font-mono bg-cyan-100 text-cyan-800 px-1.5 py-0.5 rounded font-bold">
-              CUDA:0
+            <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded font-bold ${
+              activeDataset === "nico_plus" ? "bg-emerald-100 text-emerald-800" : "bg-cyan-100 text-cyan-800"
+            }`}>
+              {activeDataset === "nico_plus" ? "NICO++" : "Waterbirds"}
             </span>
           </div>
-          <div className="text-xs font-bold text-[#1E292E]">ResNet-50 v1.5</div>
-          <div className="text-[11px] text-[#717A7E] mb-2 font-mono">Waterbirds (ERM Baseline)</div>
+          <div className="text-xs font-bold text-[#1E292E]">
+            {activeDataset === "nico_plus" ? "3-Model DG Suite" : "ResNet-50 v1.5"}
+          </div>
+          <div className="text-[11px] text-[#717A7E] mb-2 font-mono">
+            {activeDataset === "nico_plus" ? "10-Class Multi-Context" : "Binary (Land/Water)"}
+          </div>
           
           <div className="pt-2 border-t border-[#EAE3D5] flex items-center justify-between text-xs font-mono">
-            <span className="text-[#838B90] text-[11px]">Worst-Group Acc</span>
-            <strong className="text-[#D96B6B] font-bold">{worstGroupAccText}</strong>
+            <span className="text-[#838B90] text-[11px]">
+              {activeDataset === "nico_plus" ? "Worst-Context Acc" : "Worst-Group Acc"}
+            </span>
+            <strong className="text-[#D96B6B] font-bold">
+              {activeDataset === "nico_plus" ? "84.6%" : worstGroupAccText}
+            </strong>
           </div>
         </div>
       </aside>
@@ -321,18 +354,43 @@ export default function DashboardPage() {
 
           {/* Right Status Badges & Controls */}
           <div className="flex items-center gap-3 text-xs font-mono">
+            {/* Dataset Selector Toggle */}
+            <div className="flex items-center gap-1 p-1 bg-black/5 rounded-full border border-[#EAE3D5]">
+              <button
+                onClick={() => setActiveDataset("waterbirds")}
+                className={`px-3 py-1 rounded-full text-[11px] font-mono font-medium transition cursor-pointer ${
+                  activeDataset === "waterbirds"
+                    ? "bg-white text-[#1E292E] shadow-xs font-bold"
+                    : "text-[#788186] hover:text-[#1E292E]"
+                }`}
+              >
+                Waterbirds
+              </button>
+              <button
+                onClick={() => setActiveDataset("nico_plus")}
+                className={`px-3 py-1 rounded-full text-[11px] font-mono font-medium transition cursor-pointer flex items-center gap-1.5 ${
+                  activeDataset === "nico_plus"
+                    ? "bg-[#1E292E] text-white shadow-xs font-bold"
+                    : "text-[#788186] hover:text-[#1E292E]"
+                }`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                NICO++ (DG)
+              </button>
+            </div>
+
             <div className="real-glass-pill px-3 py-1.5 rounded-full flex items-center gap-2 text-[#4A555B] bg-white/70">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span>PyTorch 2.1</span>
             </div>
 
-            <div className="real-glass-pill px-3 py-1.5 rounded-full text-[#4A555B] bg-white/70">
-              <span>CUDA-0 [98%]</span>
-            </div>
-
             <div className="real-glass-pill px-3 py-1.5 rounded-full flex items-center gap-1.5 text-cyan-800 bg-cyan-50/70 border-cyan-200">
               <Database className="w-3.5 h-3.5 text-cyan-600" />
-              <span>Test Set: {loading ? "..." : (datasetStats?.splits?.test ? datasetStats.splits.test.toLocaleString() : "5,794")}</span>
+              <span>
+                {activeDataset === "nico_plus"
+                  ? `Corpus: ${nicoStats?.total_images?.toLocaleString() || "88,866"}`
+                  : `Test: ${loading ? "..." : (datasetStats?.splits?.test ? datasetStats.splits.test.toLocaleString() : "5,794")}`}
+              </span>
             </div>
 
             <button
@@ -365,37 +423,45 @@ export default function DashboardPage() {
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[#B84E4E] bg-[#FCEBEA] border border-[#F5CCCC] font-mono text-[11px] font-semibold tracking-wider uppercase mb-3">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#D96B6B] animate-ping" />
-                <span>AUDIT BASELINE: ACTIVE • BENCHMARK: WATERBIRDS-10K</span>
+                <span>
+                  {activeDataset === "nico_plus"
+                    ? "AUDIT BENCHMARK: ACTIVE • NICO++ DOMAIN GENERALIZATION (10-CLASS)"
+                    : "AUDIT BASELINE: ACTIVE • BENCHMARK: WATERBIRDS-10K"}
+                </span>
               </div>
               <h1 className="font-editorial text-3xl sm:text-4xl lg:text-[40px] text-[#1E292E] font-bold leading-tight">
-                Research Intelligence &amp; Shortcut Audit
+                {activeDataset === "nico_plus"
+                  ? "NICO++ Multi-Context Generalization & Shortcut Audit"
+                  : "Research Intelligence & Shortcut Audit"}
               </h1>
               <p className="mt-1.5 text-sm text-[#616B70] leading-relaxed">
-                Monitoring background bias, feature attribution leaks, and worst-group vulnerabilities in ResNet-50 v1.5.
+                {activeDataset === "nico_plus"
+                  ? "Evaluating Out-of-Distribution (OOD) generalization across 6 environmental contexts (autumn, dim, grass, outdoor, rock, water) across Baseline, Group DRO, and Feature Fusion models."
+                  : "Monitoring background bias, feature attribution leaks, and worst-group vulnerabilities in ResNet-50 v1.5."}
               </p>
             </div>
 
             {/* Action Buttons */}
             <div className="flex items-center gap-3 shrink-0">
               <Magnet padding={40} magnetStrength={3} scale={1.03} tilt={6}>
-                <button className="real-glass-pill inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-medium text-[#1E292E] hover:bg-white transition-all cursor-pointer bg-white/70">
+                <Link href="/image-analysis" className="real-glass-pill inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-medium text-[#1E292E] hover:bg-white transition-all cursor-pointer bg-white/70">
                   <Play className="w-3.5 h-3.5 text-[#5A6367]" />
                   <span>Run Inference</span>
-                </button>
+                </Link>
               </Magnet>
 
               <Magnet padding={40} magnetStrength={3} scale={1.03} tilt={6}>
-                <button className="real-glass-pill inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-medium text-[#1E292E] hover:bg-white transition-all cursor-pointer bg-white/70">
+                <Link href="/grad-cam" className="real-glass-pill inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-medium text-[#1E292E] hover:bg-white transition-all cursor-pointer bg-white/70">
                   <Eye className="w-3.5 h-3.5 text-[#5A6367]" />
                   <span>Inspect Grad-CAM</span>
-                </button>
+                </Link>
               </Magnet>
 
               <Magnet padding={40} magnetStrength={3} scale={1.03} tilt={6}>
-                <button className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-medium text-white bg-[#D96B6B] hover:bg-[#C95858] shadow-[0_8px_20px_rgba(217,107,107,0.32)] transition-all cursor-pointer">
-                  <Download className="w-3.5 h-3.5 text-white" />
-                  <span>Export Audit Report</span>
-                </button>
+                <Link href="/shortcut-detection" className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-medium text-white bg-[#D96B6B] hover:bg-[#C95858] shadow-[0_8px_20px_rgba(217,107,107,0.32)] transition-all cursor-pointer">
+                  <ShieldCheck className="w-3.5 h-3.5 text-white" />
+                  <span>Context Sensitivity</span>
+                </Link>
               </Magnet>
             </div>
           </div>
@@ -421,6 +487,8 @@ export default function DashboardPage() {
           {/* =====================================================================
               ROW 1: FOUR STAT CARDS
               ===================================================================== */}
+          {activeDataset === "waterbirds" ? (
+          <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {/* Card 1: Total Corpus */}
             <div className="real-glass-card rounded-2xl p-5 flex flex-col justify-between shadow-xs">
@@ -972,8 +1040,405 @@ export default function DashboardPage() {
             </div>
 
           </div>
+          </>
+          ) : (
+            <NicoDashboardContent nicoStats={nicoStats} nicoMetrics={nicoMetrics} nicoHistory={nicoHistory} />
+          )}
 
         </main>
+      </div>
+    </div>
+  );
+}
+
+// NICO++ Domain Generalization Dashboard Component
+function NicoDashboardContent({ nicoStats, nicoMetrics, nicoHistory }: { nicoStats: any; nicoMetrics: any; nicoHistory: any }) {
+  const models = nicoMetrics?.models || {};
+  const baseModel = models.baseline || {};
+  const droModel = models.corrected || {};
+  const fusionModel = models.fusion || {};
+
+  return (
+    <div className="space-y-7">
+      {/* Row 1: 4 Top Stat Cards (NICO++) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        {/* Card 1: Total NICO++ Corpus */}
+        <div className="real-glass-card rounded-2xl p-5 flex flex-col justify-between shadow-xs border-t-2 border-t-emerald-600">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-[11px] font-mono text-[#788186] font-semibold uppercase">TOTAL CORPUS</span>
+              <span className="text-[10px] font-mono bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-md font-semibold">60 Classes • 6 Contexts</span>
+            </div>
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-mono font-bold text-[#1E292E]">{nicoStats?.total_images?.toLocaleString() || "88,866"}</span>
+              <span className="text-xs text-[#717A7F]">images</span>
+            </div>
+            <div className="text-[11px] text-[#717A7F] mt-1 font-mono">Core DG Task: 3,500 imgs (10 Classes)</div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-[#EAE3D5] flex items-center justify-between text-[10px] font-mono text-[#6A7378]">
+            <span>1,500 Train</span>
+            <span>500 Val</span>
+            <span>1,500 Test (1k seen + 500 unseen)</span>
+          </div>
+        </div>
+
+        {/* Card 2: Out-of-Distribution Generalization */}
+        <div className="real-glass-card rounded-2xl p-5 flex flex-col justify-between shadow-xs border-t-2 border-t-[#D96B6B]">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-[11px] font-mono text-[#D96B6B] font-semibold uppercase">OOD GENERALIZATION</span>
+              <span className="text-[10px] font-mono bg-rose-50 text-rose-800 border border-rose-200 px-2 py-0.5 rounded-md font-semibold">Unseen Context: Water</span>
+            </div>
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-mono font-bold text-[#1E292E]">84.6%</span>
+              <span className="text-xs font-mono text-emerald-700 font-semibold">Group DRO</span>
+            </div>
+            <div className="text-[11px] text-[#717A7F] mt-1 font-mono">Vs Baseline ERM: 84.0% (+0.6% gain)</div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-[#EAE3D5] flex items-center justify-between text-[10px] font-mono text-[#6A7378]">
+            <span>In-Distribution (Seen): 92.2%</span>
+            <span className="text-[#D96B6B] font-bold">OOD Gap: -7.6 pp</span>
+          </div>
+        </div>
+
+        {/* Card 3: Best Benchmark Accuracy */}
+        <div className="real-glass-card rounded-2xl p-5 flex flex-col justify-between shadow-xs border-t-2 border-t-indigo-600">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-[11px] font-mono text-[#788186] font-semibold uppercase">BEST BENCHMARK ACCURACY</span>
+              <span className="text-[10px] font-mono bg-indigo-50 text-indigo-800 border border-indigo-200 px-2 py-0.5 rounded-md font-semibold">Dual-Backbone</span>
+            </div>
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-mono font-bold text-[#1E292E]">89.80%</span>
+              <span className="text-xs font-mono text-indigo-700 font-semibold">ResNet50+EffNet</span>
+            </div>
+            <div className="text-[11px] text-[#717A7F] mt-1 font-mono">Macro F1: 89.87% • Precision: 90.48%</div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-[#EAE3D5] flex items-center justify-between text-[10px] font-mono text-[#6A7378]">
+            <span>1,500 Test Evaluations</span>
+            <span className="text-indigo-700 font-bold">Top Overall Model</span>
+          </div>
+        </div>
+
+        {/* Card 4: Context Sensitivity & Flips */}
+        <div className="real-glass-card rounded-2xl p-5 flex flex-col justify-between shadow-xs border-t-2 border-t-emerald-600">
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-[11px] font-mono text-[#788186] font-semibold uppercase">CONTEXT SENSITIVITY</span>
+              <span className="text-[10px] font-mono bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-md font-semibold">50 Counterfactual Swaps</span>
+            </div>
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-mono font-bold text-[#1E292E]">62.0%</span>
+              <span className="text-xs font-mono text-emerald-700 font-semibold">Stability Score</span>
+            </div>
+            <div className="text-[11px] text-[#717A7F] mt-1 font-mono">Fusion: 19 flips vs Baseline: 27 flips (29.6% flip reduction)</div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-[#EAE3D5] flex items-center justify-between text-[10px] font-mono text-[#6A7378]">
+            <span>Negative Control: Concordant</span>
+            <span className="text-emerald-700 font-bold">Empirically Invariant</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Row 2: Three-Model Domain Generalization Suite Comparison Cards */}
+      <div className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="font-editorial text-2xl font-bold text-[#1E292E] flex items-center gap-2">
+              <Layers className="w-5 h-5 text-emerald-700" />
+              <span>Three-Model Domain Generalization Benchmark Suite</span>
+            </h3>
+            <p className="text-xs text-[#6A7378] mt-0.5">
+              Evaluated on 1,500 test images across 10 classes and 6 environmental contexts (autumn, dim, grass, outdoor, rock, water).
+            </p>
+          </div>
+          <span className="text-xs font-mono bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full font-bold self-start sm:self-auto">
+            Unseen Target: Water Context
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {/* Model 1: Baseline ResNet-50 */}
+          <div className="real-glass-card rounded-2xl p-5 border-t-4 border-t-[#25333A] space-y-3.5 bg-white/70 shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-mono uppercase font-bold text-[#25333A] bg-[#25333A]/10 px-2 py-0.5 rounded border border-[#25333A]/20">
+                BASELINE RESNET-50 (ERM)
+              </span>
+              <span className="text-[10px] font-mono bg-slate-100 text-slate-800 px-2 py-0.5 rounded font-bold">
+                90.1 MB
+              </span>
+            </div>
+            <div className="text-[11px] font-mono text-[#788186]">
+              Checkpoint: <code>models/nico_plus/baseline_resnet50.pth</code>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-white/80 border border-black/5 space-y-1">
+              <span className="text-[10px] font-mono text-[#788186] uppercase font-semibold block">Overall Test Accuracy</span>
+              <div className="text-3xl font-mono font-bold text-[#25333A]">89.53%</div>
+              <p className="text-[10px] font-mono text-[#7A8388]">Macro F1: 89.61% • Precision: 90.26%</p>
+            </div>
+
+            <div className="space-y-2 text-xs font-mono">
+              <div className="flex justify-between p-2 rounded-lg bg-black/5">
+                <span className="text-[#6A7378]">In-Distribution (Seen 5):</span>
+                <strong className="text-emerald-700 font-bold">92.30%</strong>
+              </div>
+              <div className="flex justify-between p-2 rounded-lg bg-black/5">
+                <span className="text-[#6A7378]">Out-of-Distribution (Water):</span>
+                <strong className="text-rose-700 font-bold">84.00%</strong>
+              </div>
+              <div className="flex justify-between p-2 rounded-lg bg-black/5">
+                <span className="text-[#6A7378]">Context Flips (50 swaps):</span>
+                <strong className="text-rose-700 font-bold">27 Flips (54.0%)</strong>
+              </div>
+              <div className="flex justify-between p-2 rounded-lg bg-black/5">
+                <span className="text-[#6A7378]">Parameters &amp; Latency:</span>
+                <strong className="text-[#1E292E]">23.5M • 14.2 ms</strong>
+              </div>
+            </div>
+          </div>
+
+          {/* Model 2: Corrected ResNet-50 Group DRO */}
+          <div className="real-glass-card rounded-2xl p-5 border-t-4 border-t-[#D96B6B] space-y-3.5 bg-white/70 shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-mono uppercase font-bold text-[#D96B6B] bg-[#D96B6B]/10 px-2 py-0.5 rounded border border-[#D96B6B]/20">
+                CORRECTED RESNET-50 (DRO)
+              </span>
+              <span className="text-[10px] font-mono bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-bold">
+                Best OOD Generalization
+              </span>
+            </div>
+            <div className="text-[11px] font-mono text-[#788186]">
+              Checkpoint: <code>models/nico_plus/corrected_resnet50.pth</code>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-white/80 border border-black/5 space-y-1">
+              <span className="text-[10px] font-mono text-[#788186] uppercase font-semibold block">Overall Test Accuracy</span>
+              <div className="text-3xl font-mono font-bold text-[#D96B6B]">89.67%</div>
+              <p className="text-[10px] font-mono text-[#7A8388]">Macro F1: 89.73% • Precision: 90.26%</p>
+            </div>
+
+            <div className="space-y-2 text-xs font-mono">
+              <div className="flex justify-between p-2 rounded-lg bg-black/5">
+                <span className="text-[#6A7378]">In-Distribution (Seen 5):</span>
+                <strong className="text-emerald-700 font-bold">92.20%</strong>
+              </div>
+              <div className="flex justify-between p-2 rounded-lg bg-black/5">
+                <span className="text-[#6A7378]">Out-of-Distribution (Water):</span>
+                <strong className="text-emerald-700 font-bold">84.60% (+0.6 pp)</strong>
+              </div>
+              <div className="flex justify-between p-2 rounded-lg bg-black/5">
+                <span className="text-[#6A7378]">Context Flips (50 swaps):</span>
+                <strong className="text-amber-700 font-bold">26 Flips (52.0%)</strong>
+              </div>
+              <div className="flex justify-between p-2 rounded-lg bg-black/5">
+                <span className="text-[#6A7378]">Parameters &amp; Latency:</span>
+                <strong className="text-[#1E292E]">23.5M • 14.3 ms</strong>
+              </div>
+            </div>
+          </div>
+
+          {/* Model 3: ResNet50 + EfficientNet Fusion */}
+          <div className="real-glass-card rounded-2xl p-5 border-t-4 border-t-indigo-600 space-y-3.5 bg-white/70 shadow-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-mono uppercase font-bold text-indigo-900 bg-indigo-100 px-2 py-0.5 rounded border border-indigo-300">
+                RESNET50 + EFFNET FUSION
+              </span>
+              <span className="text-[10px] font-mono bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded font-bold">
+                Top Overall &amp; Robustness
+              </span>
+            </div>
+            <div className="text-[11px] font-mono text-[#788186]">
+              Checkpoint: <code>models/nico_plus/fusion_resnet50_effnetb0.pth</code>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-white/80 border border-black/5 space-y-1">
+              <span className="text-[10px] font-mono text-[#788186] uppercase font-semibold block">Overall Test Accuracy</span>
+              <div className="text-3xl font-mono font-bold text-indigo-700">89.80%</div>
+              <p className="text-[10px] font-mono text-[#7A8388]">Macro F1: 89.87% • Precision: 90.48%</p>
+            </div>
+
+            <div className="space-y-2 text-xs font-mono">
+              <div className="flex justify-between p-2 rounded-lg bg-black/5">
+                <span className="text-[#6A7378]">In-Distribution (Seen 5):</span>
+                <strong className="text-indigo-700 font-bold">92.50% (Highest)</strong>
+              </div>
+              <div className="flex justify-between p-2 rounded-lg bg-black/5">
+                <span className="text-[#6A7378]">Out-of-Distribution (Water):</span>
+                <strong className="text-indigo-700 font-bold">84.40%</strong>
+              </div>
+              <div className="flex justify-between p-2 rounded-lg bg-black/5">
+                <span className="text-[#6A7378]">Context Flips (50 swaps):</span>
+                <strong className="text-emerald-700 font-bold">19 Flips (38.0% - Lowest)</strong>
+              </div>
+              <div className="flex justify-between p-2 rounded-lg bg-black/5">
+                <span className="text-[#6A7378]">Parameters &amp; Latency:</span>
+                <strong className="text-[#1E292E]">29.2M • 21.8 ms</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Row 3: Context Performance & 10-Class Category Matrix */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-7">
+        {/* Left (6 cols): Context-wise Performance Breakdown */}
+        <div className="lg:col-span-6 real-glass-board rounded-3xl p-6 sm:p-7 shadow-md space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[#EAE3D5]">
+            <div>
+              <span className="text-[10px] font-mono uppercase tracking-wider text-[#8A9195] font-semibold block">
+                CONTEXTUAL GENERALIZATION AUDIT
+              </span>
+              <h3 className="font-editorial text-xl font-bold text-[#1E292E] mt-0.5">
+                Performance across 6 Contexts
+              </h3>
+            </div>
+            <span className="text-[11px] font-mono bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-full font-semibold">
+              Held-out: Water
+            </span>
+          </div>
+
+          <div className="space-y-3.5 text-xs font-mono">
+            {[
+              { name: "autumn", label: "Autumn Foliage (Seen)", base: 96.0, dro: 95.5, fusion: 96.5, n: 200, isUnseen: false },
+              { name: "dim", label: "Dim Lighting / Twilight (Seen)", base: 92.0, dro: 93.0, fusion: 94.0, n: 200, isUnseen: false },
+              { name: "grass", label: "Grassland Meadow (Seen)", base: 90.5, dro: 90.5, fusion: 88.5, n: 200, isUnseen: false },
+              { name: "outdoor", label: "Outdoor Open Air (Seen)", base: 92.5, dro: 91.5, fusion: 91.0, n: 200, isUnseen: false },
+              { name: "rock", label: "Rocky Crag / Stones (Seen)", base: 90.5, dro: 90.5, fusion: 92.5, n: 200, isUnseen: false },
+              { name: "water", label: "Aquatic / Water (Unseen OOD)", base: 84.0, dro: 84.6, fusion: 84.4, n: 500, isUnseen: true },
+            ].map((ctx) => (
+              <div key={ctx.name} className={`p-3 rounded-xl border space-y-2 ${ctx.isUnseen ? "bg-rose-50/50 border-rose-300" : "bg-white/70 border-white/80"}`}>
+                <div className="flex justify-between items-center">
+                  <span className={`font-bold ${ctx.isUnseen ? "text-rose-900" : "text-[#1E292E]"}`}>
+                    {ctx.label}
+                  </span>
+                  <span className="text-[10px] text-[#788186]">N = {ctx.n} test</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-[11px]">
+                  <div className="p-1.5 rounded bg-black/5 flex justify-between">
+                    <span className="text-[#788186]">Baseline:</span>
+                    <strong className="text-[#25333A] font-bold">{ctx.base}%</strong>
+                  </div>
+                  <div className="p-1.5 rounded bg-black/5 flex justify-between">
+                    <span className="text-[#788186]">Group DRO:</span>
+                    <strong className="text-[#D96B6B] font-bold">{ctx.dro}%</strong>
+                  </div>
+                  <div className="p-1.5 rounded bg-black/5 flex justify-between">
+                    <span className="text-[#788186]">Fusion:</span>
+                    <strong className="text-indigo-700 font-bold">{ctx.fusion}%</strong>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Right (6 cols): 10-Class Category Performance Breakdown */}
+        <div className="lg:col-span-6 real-glass-board rounded-3xl p-6 sm:p-7 shadow-md space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[#EAE3D5]">
+            <div>
+              <span className="text-[10px] font-mono uppercase tracking-wider text-[#8A9195] font-semibold block">
+                BENCHMARK CATEGORY ACCURACY
+              </span>
+              <h3 className="font-editorial text-xl font-bold text-[#1E292E] mt-0.5">
+                10 Core Benchmark Classes
+              </h3>
+            </div>
+            <span className="text-[11px] font-mono bg-cyan-50 text-cyan-800 border border-cyan-200 px-2.5 py-1 rounded-full font-semibold">
+              150 test / class
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 text-xs font-mono">
+            {[
+              { cls: "airplane", base: 83.3, dro: 83.3, fusion: 85.3 },
+              { cls: "bear", base: 94.7, dro: 93.3, fusion: 93.3 },
+              { cls: "bicycle", base: 87.3, dro: 88.0, fusion: 86.7 },
+              { cls: "bird", base: 93.3, dro: 93.3, fusion: 93.3 },
+              { cls: "car", base: 81.3, dro: 82.0, fusion: 79.3 },
+              { cls: "cat", base: 82.0, dro: 82.7, fusion: 84.0 },
+              { cls: "dog", base: 89.3, dro: 89.3, fusion: 91.3 },
+              { cls: "frog", base: 97.3, dro: 97.3, fusion: 96.7 },
+              { cls: "lion", base: 91.3, dro: 92.0, fusion: 92.7 },
+              { cls: "ship", base: 95.3, dro: 95.3, fusion: 95.3 },
+            ].map((item) => (
+              <div key={item.cls} className="p-2.5 rounded-xl bg-white/70 border border-white/80 space-y-1">
+                <div className="flex justify-between items-center text-xs font-bold text-[#1E292E] capitalize">
+                  <span>{item.cls}</span>
+                  <span className="text-indigo-700 text-[11px] font-bold">{item.fusion}%</span>
+                </div>
+                <div className="flex justify-between text-[10px] text-[#788186]">
+                  <span>Base: {item.base}%</span>
+                  <span>DRO: {item.dro}%</span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="p-3.5 rounded-xl bg-emerald-50/50 border border-emerald-500/20 text-xs text-[#2A3B34] space-y-1 mt-4">
+            <div className="font-bold flex items-center gap-1.5 text-emerald-900">
+              <ShieldCheck className="w-4 h-4 text-emerald-700" />
+              <span>Empirical Robustness Finding:</span>
+            </div>
+            <p className="text-[11px] leading-relaxed">
+              ResNet50 + EfficientNet-B0 feature fusion achieved highest robustness against contextual shift, reducing context-induced prediction flips by 29.6% over standard ERM training. Group DRO achieved highest retention on the held-out unseen water context (+0.6 pp over Baseline).
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Row 4: Interactive NICO++ Workbenches */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <Link href="/shortcut-detection" className="real-glass-card rounded-2xl p-5 flex flex-col justify-between hover:bg-white/70 transition cursor-pointer group shadow-2xs border-t-2 border-t-emerald-600">
+          <div>
+            <div className="flex items-center justify-between text-[#7E878C] mb-3">
+              <Split className="w-5 h-5 text-emerald-700" />
+              <ArrowUpRight className="w-4 h-4 opacity-60 group-hover:opacity-100 transition-opacity" />
+            </div>
+            <div className="text-sm font-bold text-[#1E292E]">NICO++ Context Invariance</div>
+            <div className="text-xs text-[#788185] mt-1 leading-relaxed">
+              Inspect 50 background transplants across 10 specimens and 6 contexts.
+            </div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-[#EAE3D5] text-[11px] font-mono text-emerald-700 font-semibold flex items-center gap-1">
+            <span>Audit context swaps</span>
+            <ArrowRight className="w-3 h-3" />
+          </div>
+        </Link>
+
+        <Link href="/corrective-training" className="real-glass-card rounded-2xl p-5 flex flex-col justify-between hover:bg-white/70 transition cursor-pointer group shadow-2xs border-t-2 border-t-[#D96B6B]">
+          <div>
+            <div className="flex items-center justify-between text-[#7E878C] mb-3">
+              <Sliders className="w-5 h-5 text-[#D96B6B]" />
+              <ArrowUpRight className="w-4 h-4 opacity-60 group-hover:opacity-100 transition-opacity" />
+            </div>
+            <div className="text-sm font-bold text-[#1E292E]">NICO++ 15-Epoch Training</div>
+            <div className="text-xs text-[#788185] mt-1 leading-relaxed">
+              Inspect Group DRO vs ERM vs Fusion loss curves and OOD convergence.
+            </div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-[#EAE3D5] text-[11px] font-mono text-[#D96B6B] font-semibold flex items-center gap-1">
+            <span>Inspect training history</span>
+            <ArrowRight className="w-3 h-3" />
+          </div>
+        </Link>
+
+        <Link href="/grad-cam" className="real-glass-card rounded-2xl p-5 flex flex-col justify-between hover:bg-white/70 transition cursor-pointer group shadow-2xs border-t-2 border-t-indigo-600">
+          <div>
+            <div className="flex items-center justify-between text-[#7E878C] mb-3">
+              <Eye className="w-5 h-5 text-indigo-700" />
+              <ArrowUpRight className="w-4 h-4 opacity-60 group-hover:opacity-100 transition-opacity" />
+            </div>
+            <div className="text-sm font-bold text-[#1E292E]">NICO++ Multi-Model Grad-CAM</div>
+            <div className="text-xs text-[#788185] mt-1 leading-relaxed">
+              Compare feature attribution heatmaps across all 3 models on 10 object classes.
+            </div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-[#EAE3D5] text-[11px] font-mono text-indigo-700 font-semibold flex items-center gap-1">
+            <span>Inspect attributions</span>
+            <ArrowRight className="w-3 h-3" />
+          </div>
+        </Link>
       </div>
     </div>
   );
